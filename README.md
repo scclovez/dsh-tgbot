@@ -33,6 +33,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
    - 也可改用 **Cloudflare Worker 零代理方案**：部署 `deploy/cf-worker-tg-proxy.js` 后把 `apiBase` 设为 Worker 地址即可。
 2. **机器人** 标签页：
    - 填入名称、Bot Token（自动从 `:` 前的数字提取 `appId`）、白名单 Owner User ID（如 `9141412288`）、DSHU Preset / Provider / Model / 工作目录。
+   - **工具权限**：在「允许调用的工具」里填逗号分隔的工具名白名单（写入 `dispatch.restrict.allow`，留空=不限制）。例如对话型只留 `im_reply, im_send, im_history, im_read, im_members, schedule_create, schedule_list, schedule_edit, schedule_view`；新闻型再加 `web_search, web_fetch, tg_bot_send, tg_bot_status`。
+   - **输出 Token 上限**：由模型目录（profile `cordis.patch.yml` 的 `llm-pi-ai` 配置）里各模型条目的 `maxTokens` 控制，创建/编辑机器人时选择对应的模型即可，例如 `qwen4-35b-chat`（1024）用于聊天短回复、`qwen4-35b-news`（8192）用于新闻长文。
    - 创建后点击 **「启用」** / **「检查」** / **「发测试消息」**。
 
 ## 开发与测试

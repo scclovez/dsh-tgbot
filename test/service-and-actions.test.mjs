@@ -56,10 +56,17 @@ test('service and actions manage settings, cursors, and imConnector bots', async
       label: 'kitty',
       token: '12345678:FAKE_TOKEN',
       enabled: true,
-      dispatch: { agentPreset: 'default', provider: 'tiansy', model: 'm1', cwd: home },
+      dispatch: {
+        agentPreset: 'default',
+        provider: 'tiansy',
+        model: 'm1',
+        cwd: home,
+        restrict: { allow: [' im_reply ', 'im_send', 'im_reply', ''] },
+      },
     })
     assert.equal(bot.appId, '12345678')
     assert.equal(bot.owner, '9141412288')
+    assert.deepEqual(bot.access.dispatch.restrict, { allow: ['im_reply', 'im_send'] })
 
     const status = await dispatch(service, 'status')
     assert.equal(status.connectorReady, true)
@@ -81,6 +88,7 @@ test('service and actions manage settings, cursors, and imConnector bots', async
         cwd: 'D:/work',
         delivery: 'followup',
         prompt: '你是一个简洁专业的助手。',
+        restrict: { allow: ['im_reply', 'web_search', 'im_reply'] },
         token: '12345678:NEW_FAKE_TOKEN',
       },
     })
@@ -91,13 +99,15 @@ test('service and actions manage settings, cursors, and imConnector bots', async
     assert.equal(edited.access.dispatch.cwd, 'D:/work')
     assert.equal(edited.access.dispatch.delivery, 'followup')
     assert.equal(edited.access.dispatch.prompt, '你是一个简洁专业的助手。')
+    assert.deepEqual(edited.access.dispatch.restrict, { allow: ['im_reply', 'web_search'] })
     assert.equal(connector.secrets.get(bot.id), '12345678:NEW_FAKE_TOKEN')
 
     const cleared = await dispatch(service, 'updateBotProfile', {
       id: bot.id,
-      profile: { prompt: '   ' },
+      profile: { prompt: '   ', restrict: null },
     })
     assert.equal('prompt' in cleared.access.dispatch, false)
+    assert.equal('restrict' in cleared.access.dispatch, false)
 
     const checkRes = await dispatch(service, 'checkBot', { id: bot.id })
     assert.equal(checkRes.kind, 'ready')
