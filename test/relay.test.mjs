@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import http from 'node:http'
 import net from 'node:net'
 import YAML from 'yaml'
 import {
+  MihomoTgRelay,
   PureNodeTgRelay,
   buildMihomoConfig,
+  createRestartTracker,
   isAllowedTelegramHost,
   isNodeSupportedProxy,
   parseSubscriptionText,
@@ -46,12 +49,82 @@ proxies:
   assert.equal(isNodeSupportedProxy(parsed.proxies[0]), true)
   assert.equal(isNodeSupportedProxy(parsed.proxies[1]), false)
 
-  const cfg = YAML.parse(buildMihomoConfig(parsed.proxies, 17891))
+  const cfg = YAML.parse(buildMihomoConfig(parsed.proxies, 17891, 'HK Trojan', { controllerPort: 17892, controllerSecret: 'FAKE_CTRL_SECRET' }))
   assert.equal(cfg['bind-address'], '127.0.0.1')
   assert.equal(cfg['mixed-port'], 17891)
   assert.equal(cfg['allow-lan'], false)
+  assert.equal(cfg['external-controller'], '127.0.0.1:17892')
+  assert.equal(cfg.secret, 'FAKE_CTRL_SECRET')
+  assert.equal(cfg['proxy-groups'][0].name, 'TG-AUTO')
+  assert.equal(cfg['proxy-groups'][0].type, 'select')
+  assert.ok(cfg['proxy-groups'][0].proxies.includes('TG-BEST'))
+  assert.ok(cfg['proxy-groups'][0].proxies.includes('HK Trojan'))
+  assert.equal(cfg['proxy-groups'][1].name, 'TG-BEST')
+  assert.equal(cfg['proxy-groups'][1].type, 'url-test')
   assert.ok(cfg.rules.includes('DOMAIN-SUFFIX,telegram.org,TG-AUTO'))
   assert.equal(cfg.rules.at(-1), 'MATCH,REJECT')
+})
+
+test('createRestartTracker applies backoff schedule, 5-in-5m cap, and window reset', () => {
+  let fakeNow = 1_000_000
+  const tracker = createRestartTracker({ now: () => fakeNow })
+  assert.equal(tracker.recordAndGetDelay(), 2000)
+  assert.equal(tracker.recordAndGetDelay(), 5000)
+  assert.equal(tracker.recordAndGetDelay(), 10_000)
+  assert.equal(tracker.recordAndGetDelay(), 20_000)
+  assert.equal(tracker.recordAndGetDelay(), 30_000)
+  assert.equal(tracker.recordAndGetDelay(), null)
+  assert.equal(tracker.count(), 5)
+
+  // Advance past 5-minute window
+  fakeNow += 5 * 60 * 1000 + 1
+  assert.equal(tracker.count(), 0)
+  assert.equal(tracker.recordAndGetDelay(), 2000)
+})
+
+test('MihomoTgRelay delayTest and selectNode call local controller with Bearer secret', async () => {
+  const seen = []
+  const server = http.createServer(async (req, res) => {
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    const body = Buffer.concat(chunks).toString('utf8')
+    seen.push({ method: req.method, url: req.url, auth: req.headers.authorization, body })
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'application/json')
+    if (req.url.includes('/delay')) {
+      res.end(JSON.stringify({ delay: 123 }))
+      return
+    }
+    res.end(JSON.stringify({}))
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const ctrlPort = server.address().port
+  const relay = new MihomoTgRelay('nonexistent', 'nonexistent', [], 17891, '', {
+    controllerPort: ctrlPort,
+    controllerSecret: 'UNIT_TEST_SECRET',
+  })
+  try {
+    const d = await relay.delayTest('HK Trojan')
+    assert.equal(d.ok, true)
+    assert.equal(d.node, 'HK Trojan')
+    assert.equal(d.delayMs, 123)
+    assert.equal(seen[0].method, 'GET')
+    assert.equal(seen[0].auth, 'Bearer UNIT_TEST_SECRET')
+    assert.ok(seen[0].url.includes('/proxies/HK%20Trojan/delay'))
+    assert.ok(seen[0].url.includes('timeout=5000'))
+    assert.ok(seen[0].url.includes('https%3A%2F%2Fapi.telegram.org'))
+
+    const s = await relay.selectNode('JP Node')
+    assert.equal(s.ok, true)
+    assert.equal(s.node, 'JP Node')
+    assert.equal(relay.activeNode, 'JP Node')
+    assert.equal(seen[1].method, 'PUT')
+    assert.equal(seen[1].url, '/proxies/TG-AUTO')
+    assert.equal(seen[1].auth, 'Bearer UNIT_TEST_SECRET')
+    assert.deepEqual(JSON.parse(seen[1].body), { name: 'JP Node' })
+  } finally {
+    await new Promise((r) => server.close(r))
+  }
 })
 
 test('parseSubscriptionText handles Base64 URI lists', () => {
