@@ -111,6 +111,45 @@ test('markdownToTelegramHtml renders common Markdown subset safely', () => {
   assert.ok(html.includes('<pre><code>plain &lt;code&amp;&gt;</code></pre>'))
 })
 
+test('formatTelegramMessages sends multi-paragraph replies as separate messages', () => {
+  const input = '第一段。\n\n第二段内容稍长一点。\n\n第三段。'
+  const items = formatTelegramMessages(input, 3800)
+  assert.equal(items.length, 3)
+  items.forEach((item, idx) => {
+    assert.ok(item.raw.startsWith(`[${idx + 1}/3]\n`), `missing prefix on ${idx + 1}`)
+    assert.ok(item.html && item.html.length <= 4096)
+  })
+  assert.ok(items[0].raw.endsWith('第一段。'))
+  assert.ok(items[1].raw.endsWith('第二段内容稍长一点。'))
+  assert.ok(items[2].raw.endsWith('第三段。'))
+})
+
+test('formatTelegramMessages keeps single-paragraph short text as one message without prefix', () => {
+  const items = formatTelegramMessages('只有一段话。', 3800)
+  assert.equal(items.length, 1)
+  assert.equal(items[0].raw, '只有一段话。')
+  assert.ok(!items[0].raw.startsWith('[1/1]'))
+})
+
+test('formatTelegramMessages does not split blank lines inside fenced code blocks', () => {
+  const code = '```js\nconst a = 1\n\nconst b = 2\n```'
+  const input = `开头段落\n\n${code}\n\n结尾段落`
+  const items = formatTelegramMessages(input, 3800)
+  assert.equal(items.length, 3)
+  assert.ok(items[1].raw.includes(code), 'code block with blank line must stay in one message')
+})
+
+test('formatTelegramMessages splits an overlong paragraph while keeping global numbering', () => {
+  const longPara = Array.from({ length: 120 }, (_, i) => `第${i + 1}句内容`).join('')
+  const input = `短开头\n\n${longPara}`
+  const items = formatTelegramMessages(input, 400)
+  assert.ok(items.length >= 2)
+  items.forEach((item, idx) => {
+    assert.ok(item.raw.startsWith(`[${idx + 1}/${items.length}]\n`), `bad global prefix on ${idx + 1}`)
+    assert.ok(item.raw.length <= 400)
+  })
+})
+
 test('formatTelegramMessages shrinks chunk limit when HTML escaping expands length', () => {
   const heavy = '<>&'.repeat(1200) // 3600 raw chars -> ~16800 HTML chars
   const items = formatTelegramMessages(heavy, 3800)
