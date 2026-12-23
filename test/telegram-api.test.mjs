@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildMultipartBody, extractAppIdFromToken, splitText } from '../lib/telegram-api.js'
+import net from 'node:net'
+import { buildMultipartBody, extractAppIdFromToken, splitText, telegramCall } from '../lib/telegram-api.js'
 
 test('splitText respects max length and newline boundaries', () => {
   const input = Array.from({ length: 120 }, (_, i) => `line-${i}-${'x'.repeat(60)}`).join('\n')
@@ -26,4 +27,31 @@ test('buildMultipartBody formats fields and binary file parts', () => {
   assert.ok(text.includes('9141412288'))
   assert.ok(text.includes('filename="report.md"'))
   assert.ok(text.includes('# hi'))
+})
+
+test('telegramCall tunnels HTTPS requests through HTTP proxy instead of dialing directly', async () => {
+  let seenConnect = ''
+  const mockProxy = net.createServer((sock) => {
+    sock.once('data', (chunk) => {
+      seenConnect = chunk.toString('ascii').split('\r\n', 1)[0]
+      sock.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+    })
+  })
+  await new Promise((r) => mockProxy.listen(0, '127.0.0.1', r))
+  const port = mockProxy.address().port
+  try {
+    await assert.rejects(
+      () => telegramCall({
+        token: '0:invalid',
+        method: 'getMe',
+        apiBase: 'https://api.telegram.org',
+        proxyUrl: `http://127.0.0.1:${port}`,
+        timeoutMs: 3000,
+      }),
+      /502/,
+    )
+    assert.equal(seenConnect, 'CONNECT api.telegram.org:443 HTTP/1.1')
+  } finally {
+    await new Promise((r) => mockProxy.close(r))
+  }
 })
