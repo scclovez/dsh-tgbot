@@ -1,0 +1,12 @@
+# dsh-tgbot bundle patch.
+# Registers Telegram as a native imConnector platform, adds the sidebar
+# "Telegram 机器人" panel, exposes tg_bot_* tools, and provides a lightweight
+# Telegram-only relay (127.0.0.1:17891).
+
+- insert:
+    - id: dsh-tgbot
+      name: 'dsh-tgbot'
+      isolate:
+        http: im
+      config:
+        autoStartRelay: false

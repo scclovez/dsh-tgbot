@@ -1,0 +1,83 @@
+{
+  "name": "dsh-tgbot",
+  "version": "0.1.0",
+  "description": "DSHU Telegram Bot plugin: native imConnector platform, Telegram-only relay, sidebar control panel, and agent tools",
+  "author": "scclovez",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scclovez/dsh-tgbot.git"
+  },
+  "homepage": "https://github.com/scclovez/dsh-tgbot#readme",
+  "bugs": {
+    "url": "https://github.com/scclovez/dsh-tgbot/issues"
+  },
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "scripts",
+    "deploy",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "yaml": "^2.7.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.0-rc.2",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.0-rc.2",
+    "@deepseek-ai/dsh-im-connector": ">=0.2.0-rc.2",
+    "@deepseek-ai/cordis-plugin-im-core": "*",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2",
+    "@deepseek-ai/schemastery": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": { "optional": true },
+    "@deepseek-ai/dsh-typert-protocol": { "optional": true },
+    "@deepseek-ai/dsh-im-connector": { "optional": true },
+    "@deepseek-ai/cordis-plugin-im-core": { "optional": true },
+    "@deepseek-ai/dsh-tools": { "optional": true },
+    "@deepseek-ai/schemastery": { "optional": true }
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "test": "node --test"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dshu",
+    "deepseek-harness",
+    "telegram",
+    "bot",
+    "im-connector",
+    "relay"
+  ],
+  "license": "MIT"
+}

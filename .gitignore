@@ -1,0 +1,8 @@
+node_modules/
+*.tgz
+.env
+data/
+bin/
+settings.json
+subscription_cache.json
+*.bak-*
