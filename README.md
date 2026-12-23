@@ -2,7 +2,7 @@
 
 原生接入 **DeepSeek Harness Uncensored (`dshu`)** 的 Telegram 机器人插件，整合了：
 
-1. **原生 `imConnector` 平台（`telegram`）**：通过 Satori `Adapter` 长轮询收发消息，支持**长回复按段落/代码块边界自动分段成多条消息发送**（带 `[i/N]` 序号，不会把一段长文塞进一条消息）、图片/文件/语音/视频收发（入站媒体通过 bot 本地 `/media/:id` 路由供 DSHU 视觉模型读取）、引用消息、`typing` 状态与 `offset` 游标持久化。
+1. **原生 `imConnector` 平台（`telegram`）**：通过 Satori `Adapter` 长轮询收发消息，支持**长回复按段落/代码块边界自动分段成多条消息发送**（不带序号前缀，不会把一段长文塞进一条消息；同一条用户消息 5 分钟内只落一次回复，避免模型重复调用 `im_reply` 造成刷屏）、图片/文件/语音/视频收发（入站媒体通过 bot 本地 `/media/:id` 路由供 DSHU 视觉模型读取）、引用消息、`typing` 状态与 `offset` 游标持久化。
 2. **内置 TG 专用轻转发（免装代理软件）**：纯 Node.js 实现的 HTTP CONNECT 转发器，严格绑定 `127.0.0.1:17891`，**只放行 `api.telegram.org` / `*.telegram.org`**（其余域名一律 `403 Forbidden`），不修改 Windows 系统代理、不创建 TUN 网卡。支持 Clash YAML 与 Base64 URI 订阅的 `trojan`（TCP+TLS）/ `socks5` / `http` 节点直连；若订阅仅包含 VLESS+REALITY/Hysteria2/VMess/SS2022 等协议，可运行 `scripts/get-mihomo.ps1` 自动下载单文件 `mihomo.exe` 回退（也会自动复用 `dsh-tun-proxy` 已安装的 `mihomo.exe`）。
 3. **DSHU 侧边栏控制面板（`Telegram 机器人`）**：使用 DSHU 原生 `--dsw-alias-*` 主题令牌，提供一键添加/启停/检查/删除机器人、订阅拉取与轻转发启停、`getMe` / 测试消息诊断和实时日志。
 4. **Agent 工具**：`tg_bot_status`、`tg_bot_send`、`tg_bot_relay`。
